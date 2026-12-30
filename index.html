@@ -1,19 +1,118 @@
-<h2>Send SMS</h2>
-<input id="password" type="password" placeholder="Team password"><br><br>
-<input id="phone" placeholder="2348031234567"><br><br>
-<textarea id="text" placeholder="Message"></textarea><br><br>
-<button onclick="send()">Send</button>
-<pre id="out"></pre>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tingtel SMS Sender</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 40%,#0a1233,#02040f 70%);color:#e8ecff;font:15px system-ui,sans-serif}
+#globe{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none}
+.wrap{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid #151c38;background:rgba(2,5,18,.6);backdrop-filter:blur(6px)}
+.logo{width:36px;height:36px;border-radius:10px;background:#07384d;display:grid;place-items:center;color:#22d3ee;font-weight:700}
+header .sp{flex:1}.muted{color:#8b95b8;font-size:13px}
+.center{flex:1;display:grid;place-items:center;padding:20px}
+.card{width:100%;max-width:560px;background:rgba(4,8,24,.88);backdrop-filter:blur(8px);border:1px solid #1b2340;border-radius:18px;padding:28px}
+.card.narrow{max-width:420px}h1{margin:0;font-size:22px}h3{margin:0}
+label{display:block;font-weight:600;margin:18px 0 6px}
+input,select,textarea{width:100%;background:#0b1020;color:#e8ecff;border:1px solid #232c4a;border-radius:10px;padding:12px;font:inherit}
+textarea{resize:vertical;min-height:110px}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:12px 16px;background:#00b8db;color:#02061a;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}button.full{width:100%;margin-top:18px}
+button.ghost{background:#0b1020;color:#e8ecff;border:1px solid #232c4a;padding:8px 12px;font-weight:500}button.red{color:#ff8a8a}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+#prev{background:#0b1020;border:1px solid #232c4a;border-radius:10px;padding:12px;margin-top:8px;line-height:1.5;white-space:pre-wrap}
+.msg{margin-top:12px;min-height:20px;font-weight:600}.ok{color:#4ade80}.bad{color:#ff8a8a}
+#modal{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.7);display:grid;place-items:center;padding:16px}
+#modal .card{max-height:90vh;overflow:auto;max-width:600px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #1b2340}.acts{display:flex;gap:6px;align-items:flex-start}
+[hidden]{display:none!important}
+</style></head><body>
+<canvas id="globe"></canvas>
+<div class="wrap">
+ <main id="login" class="center"><form class="card narrow" id="lform">
+  <div style="display:flex;gap:12px;align-items:center"><div class="logo">&#9993;</div><div><h1>Tingtel SMS Sender</h1><div class="muted">Support team sign-in</div></div></div>
+  <label for="pw">Team password</label><input id="pw" type="password" autocomplete="current-password" required>
+  <button class="full" id="lbtn">Sign in</button><div class="msg bad" id="lmsg"></div>
+  <p class="muted" style="text-align:center">Internal tool. Access is by shared team password only.</p>
+ </form></main>
+ <div id="app" hidden style="display:flex;flex-direction:column;flex:1">
+  <header><div class="logo">&#9993;</div><b>Tingtel</b><span class="muted">&mdash; Support Tools</span><span class="sp"></span><button class="ghost" id="out">Sign out</button></header>
+  <main class="center"><div class="card">
+   <div class="top"><div><h1>Send SMS</h1><div class="muted">Pick a template, add Nigerian numbers, and send.</div></div><button class="ghost" id="manage">Manage templates</button></div>
+   <label for="sel">Message template</label><select id="sel"></select><div id="prev"></div>
+   <label for="nums">Phone numbers</label>
+   <textarea id="nums" placeholder="Type or paste numbers: comma, space, or new line separated. e.g. 08012345678, +2348098765432"></textarea>
+   <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:10px"><span class="muted" id="count">0 valid</span>
+    <button class="ghost" id="up">Upload CSV or Excel</button><input type="file" id="file" accept=".csv,.txt,.xlsx,.xls" hidden></div>
+   <button class="full" id="send">Send to 0 numbers</button><div class="msg" id="status"></div>
+  </div></main>
+ </div>
+</div>
+<div id="modal" hidden><div class="card">
+ <div class="top"><h3>Manage templates</h3><button class="ghost" id="close">Close</button></div>
+ <p class="muted">Templates are saved in this browser on this computer.</p><div id="tlist"></div>
+ <label for="tname" id="thead">Add a template</label><input id="tname" placeholder="Template name">
+ <textarea id="ttext" maxlength="1000" placeholder="Message text" style="margin-top:8px"></textarea>
+ <div style="display:flex;gap:8px;margin-top:10px"><button id="tsave">Add template</button><button class="ghost" id="tcancel" hidden>Cancel edit</button></div>
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="globe.js"></script>
 <script>
-async function send() {
-  const r = await fetch("/", {
-    method: "POST",
-    body: JSON.stringify({
-      password: password.value,
-      phone: phone.value,
-      text: text.value,
-    }),
-  });
-  out.textContent = r.status + " " + (await r.text());
-}
-</script>
+const $=i=>document.getElementById(i), h=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e;};
+const DEF=[{name:"Playstore Review Request",text:"Your feedback means a lot to us. Please take a moment to rate our app by clicking the link below. Once you've submitted your rating, you'll receive an airtime bonus as a thank you. We appreciate your time and support: https://play.google.com/store/apps/details?id=tingtel.android&hl=en"}];
+let T,editing=-1,busy=false;
+try{const s=JSON.parse(localStorage.getItem("tt_templates"));T=Array.isArray(s)?s:DEF.slice();}catch{T=DEF.slice();}
+const save=()=>{try{localStorage.setItem("tt_templates",JSON.stringify(T));}catch{}};
+function norm(raw){let d=String(raw).replace(/\D/g,"");
+ if(d.length===14&&d.startsWith("2340"))d="234"+d.slice(4);else if(d.length===11&&d[0]==="0")d="234"+d.slice(1);else if(d.length===10)d="234"+d;
+ return /^234[789]\d{9}$/.test(d)?d:null;}
+function parse(text){const toks=[];text.split(/[,;\n\r\t]+/).forEach(c=>{c=c.trim();if(!c)return;if(norm(c))toks.push(c);else c.split(/\s+/).forEach(p=>p&&toks.push(p));});
+ const valid=[],invalid=[];toks.forEach(t=>{const n=norm(t);n?valid.includes(n)||valid.push(n):invalid.push(t);});return{valid,invalid};}
+function refresh(){const{valid,invalid}=parse($("nums").value);
+ $("count").textContent=valid.length+" valid"+(invalid.length?", "+invalid.length+" invalid (will be skipped)":"");
+ $("send").textContent="Send to "+valid.length+(valid.length===1?" number":" numbers");
+ $("send").disabled=busy||!valid.length||!T[$("sel").value];}
+function fillSel(keep){const sel=$("sel");sel.innerHTML="";T.forEach((t,i)=>sel.append(new Option(t.name,i)));
+ if(keep!=null&&T[keep])sel.value=keep;
+ $("prev").textContent=T[sel.value]?T[sel.value].text:"No templates yet. Click Manage templates to add one.";refresh();}
+function show(app){$("login").hidden=app;$("app").hidden=!app;if(app){$("app").style.display="flex";fillSel();}$("lmsg").textContent="";}
+$("lform").onsubmit=async e=>{e.preventDefault();$("lbtn").disabled=true;
+ try{const r=await fetch("/api/login",{method:"POST",body:JSON.stringify({password:$("pw").value})});
+  if(r.ok){$("pw").value="";show(true);}else $("lmsg").textContent=r.status===429?"Too many attempts. Try again in 15 minutes.":"Wrong password.";}
+ catch{$("lmsg").textContent="Cannot reach the server. Try again.";}$("lbtn").disabled=false;};
+$("out").onclick=async()=>{await fetch("/api/logout",{method:"POST"});show(false);};
+fetch("/api/session").then(r=>show(r.ok)).catch(()=>show(false));
+$("sel").onchange=()=>fillSel($("sel").value);$("nums").oninput=refresh;
+$("up").onclick=()=>$("file").click();
+$("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;const st=$("status");
+ try{let cells=[];
+  if(/\.(csv|txt)$/i.test(f.name))cells=(await f.text()).split(/[,;\n\r\t]+/);
+  else{const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
+   wb.SheetNames.forEach(n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true}).forEach(r=>r.forEach(v=>cells.push(typeof v==="number"?String(Math.round(v)):String(v==null?"":v)))));}
+  const good=cells.map(norm).filter(Boolean);
+  if(good.length){const nums=$("nums");nums.value=(nums.value.trim()?nums.value.trim()+"\n":"")+good.join("\n");}
+  st.className="msg "+(good.length?"ok":"bad");st.textContent=good.length?"Added "+good.length+" numbers from "+f.name+".":"No valid Nigerian numbers found in that file.";
+ }catch{st.className="msg bad";st.textContent="Could not read that file.";}
+ e.target.value="";refresh();};
+$("send").onclick=async()=>{const{valid}=parse($("nums").value),t=T[$("sel").value],st=$("status");if(!t||!valid.length)return;
+ if(valid.length>1&&!confirm("Send this message to "+valid.length+" numbers?"))return;
+ busy=true;refresh();st.className="msg";st.textContent="Sending...";
+ try{const r=await fetch("/api/send",{method:"POST",body:JSON.stringify({message:t.text,numbers:valid})});
+  if(r.status===401){show(false);return;}
+  const d=await r.json(),u=n=>n+(n===1?" user":" users");
+  if(!r.ok){st.className="msg bad";st.textContent=d.message||"Could not send.";}
+  else if(d.sent&&!d.failed){st.className="msg ok";st.textContent="SMS sent to "+u(d.sent)+".";$("nums").value="";}
+  else if(d.sent){st.className="msg bad";st.textContent="SMS sent to "+u(d.sent)+". "+d.failed+" could not be sent. Please tell the admin.";}
+  else{st.className="msg bad";st.textContent="Could not send. Please tell the admin (code "+d.code+").";}
+ }catch{st.className="msg bad";st.textContent="Could not reach the server. Check before sending again.";}
+ busy=false;refresh();};
+function renderList(){const b=$("tlist");b.innerHTML="";
+ T.forEach((t,i)=>b.append(h("div",{className:"row"},h("div",{},h("b",{},t.name),h("div",{className:"muted"},t.text.slice(0,90)+(t.text.length>90?"...":""))),
+  h("div",{className:"acts"},h("button",{className:"ghost",onclick:()=>edit(i)},"Edit"),
+   h("button",{className:"ghost red",onclick:()=>{if(confirm('Delete "'+t.name+'"?')){T.splice(i,1);save();if(editing===i)reset();renderList();fillSel();}}},"Delete")))));}
+function reset(){editing=-1;$("tname").value="";$("ttext").value="";$("tsave").textContent="Add template";$("thead").textContent="Add a template";$("tcancel").hidden=true;}
+function edit(i){editing=i;$("tname").value=T[i].name;$("ttext").value=T[i].text;$("tsave").textContent="Save changes";$("thead").textContent="Edit template";$("tcancel").hidden=false;}
+$("manage").onclick=()=>{reset();renderList();$("modal").hidden=false;};
+$("close").onclick=()=>{$("modal").hidden=true;};$("tcancel").onclick=reset;
+$("tsave").onclick=()=>{const name=$("tname").value.trim(),text=$("ttext").value.trim();if(!name||!text)return alert("Enter a name and a message.");
+ if(editing>=0)T[editing]={name,text};else T.push({name,text});save();reset();renderList();fillSel($("sel").value);};
+</script></body></html>
