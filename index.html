@@ -1,0 +1,19 @@
+<h2>Send SMS</h2>
+<input id="password" type="password" placeholder="Team password"><br><br>
+<input id="phone" placeholder="2348031234567"><br><br>
+<textarea id="text" placeholder="Message"></textarea><br><br>
+<button onclick="send()">Send</button>
+<pre id="out"></pre>
+<script>
+async function send() {
+  const r = await fetch("/", {
+    method: "POST",
+    body: JSON.stringify({
+      password: password.value,
+      phone: phone.value,
+      text: text.value,
+    }),
+  });
+  out.textContent = r.status + " " + (await r.text());
+}
+</script>
